@@ -6,8 +6,9 @@ The policy picks a target angle for each of the 29 joints. `train_g1.py` turns t
 
 ```bash
 make train   # learn a standing policy, saves g1_stand.pt
-make watch   # open the G1 in the MuJoCo viewer
-make play    # play g1_stand.pt in the viewer
+make resume  # continue training from g1_stand.pt
+make watch   # load g1_stand.pt and run it in the MuJoCo viewer
+make play    # same playback, explicit checkpoint path
 ```
 
-On macOS the viewer has to be started with `mjpython`. `make watch` and `make play` do that. `make train` uses `python3`.
+On macOS the viewer has to be started with `mjpython`. Every command above uses it. During `make train`, the weights are written to `g1_stand.pt` every 10 updates. The viewer opens for one episode every 100 updates, then training continues.

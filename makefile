@@ -1,7 +1,10 @@
-.PHONY: train watch play
+.PHONY: train resume watch play
 
 train:
-	python3 train_g1.py
+	PYTHONUNBUFFERED=1 mjpython train_g1.py
+
+resume:
+	PYTHONUNBUFFERED=1 mjpython train_g1.py --resume g1_stand.pt
 
 watch:
 	mjpython train_g1.py --watch
