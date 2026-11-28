@@ -1,13 +1,16 @@
-.PHONY: train resume watch play
+.PHONY: train resume watch play walk walk-resume walk-watch walk-play
 
-train:
-	PYTHONUNBUFFERED=1 mjpython train_g1.py
+train resume watch play:
+	$(MAKE) -C stand $@
 
-resume:
-	PYTHONUNBUFFERED=1 mjpython train_g1.py --resume g1_stand.pt
+walk:
+	$(MAKE) -C walk train
 
-watch:
-	mjpython train_g1.py --watch
+walk-resume:
+	$(MAKE) -C walk resume
 
-play:
-	mjpython train_g1.py --play g1_stand.pt
+walk-watch:
+	$(MAKE) -C walk watch
+
+walk-play:
+	$(MAKE) -C walk play

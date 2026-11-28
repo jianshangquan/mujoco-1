@@ -7,9 +7,9 @@ with a PD law before writing data.ctrl.
 Training is headless. Playback opens the MuJoCo viewer and runs a saved
 checkpoint (g1_stand.pt by default):
 
-    python3 train_g1.py
-    mjpython train_g1.py --watch
-    mjpython train_g1.py --play g1_stand.pt
+    python3 stand/train_g1.py
+    mjpython stand/train_g1.py --watch
+    mjpython stand/train_g1.py --play stand/g1_stand.pt
 
 On macOS the viewer has to be started with mjpython, not python3.
 """
@@ -26,7 +26,7 @@ import torch
 from torch import nn
 
 ROOT = Path(__file__).resolve().parent
-XML = ROOT / "models" / "g1" / "scene_29dof.xml"
+XML = ROOT.parent / "models" / "g1" / "scene_29dof.xml"
 
 # Slight crouch. Joint order matches g1_29dof.xml:
 # left leg, right leg, waist, left arm, right arm.
