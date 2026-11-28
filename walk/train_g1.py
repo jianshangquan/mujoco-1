@@ -59,7 +59,7 @@ KD = np.array(
     dtype=np.float64,
 )
 
-ACTION_SCALE = 0.5
+ACTION_SCALE = 0.2
 CONTROL_DT = 0.02
 PHYSICS_DT = 0.002
 SUBSTEPS = int(round(CONTROL_DT / PHYSICS_DT))
@@ -173,18 +173,20 @@ class G1WalkEnv:
         return float(np.sin(angle)), float(np.cos(angle))
 
     def _gait_offset(self):
-        """Left leg swings while sine is positive, right leg while it is negative."""
+        """Swing the thigh forward. The knee bends only enough to clear the ground."""
         sine, _ = self._phase()
         left = max(sine, 0.0)
         right = max(-sine, 0.0)
+        lift_l = float(np.sin(np.pi * left))
+        lift_r = float(np.sin(np.pi * right))
         offset = np.zeros(self.nu, dtype=np.float64)
-        hip, knee, ankle, stance = 0.10, 0.175, 0.075, 0.04
+        hip, knee, ankle, stance = 0.35, 0.25, 0.15, 0.15
         offset[0] = -hip * left + stance * right
-        offset[3] = knee * left
-        offset[4] = -ankle * left
+        offset[3] = knee * lift_l
+        offset[4] = -ankle * lift_l
         offset[6] = -hip * right + stance * left
-        offset[9] = knee * right
-        offset[10] = -ankle * right
+        offset[9] = knee * lift_r
+        offset[10] = -ankle * lift_r
         return offset, sine
 
     def reset(self):
@@ -298,6 +300,11 @@ def train(steps: int, save_path: Path, seed: int, resume: Path | None = None):
     device = torch.device("cpu")
     net = ActorCritic(env.obs_dim, env.act_dim).to(device)
     optimizer = torch.optim.Adam(net.parameters(), lr=3e-4)
+    good_actor = {
+        name: param.detach().clone()
+        for name, param in net.named_parameters()
+        if not name.startswith("value")
+    }
 
     obs_mean = np.zeros(env.obs_dim, dtype=np.float64)
     obs_var = np.ones(env.obs_dim, dtype=np.float64)
@@ -403,10 +410,9 @@ def train(steps: int, save_path: Path, seed: int, resume: Path | None = None):
 
         batch = 256
         # The clock already steps. Fit the value function before the actor can
-        # cancel that step, and put the actor back if the mean action falls early.
+        # cancel that step, and restore the last actor that still completed it.
         fit_value_only = update < 10
         actor = [(name, param) for name, param in net.named_parameters() if not name.startswith("value")]
-        actor_snapshot = [param.detach().clone() for _, param in actor]
         if fit_value_only:
             for _, param in actor:
                 param.requires_grad_(False)
@@ -432,10 +438,10 @@ def train(steps: int, save_path: Path, seed: int, resume: Path | None = None):
                 param.requires_grad_(True)
         if not fit_value_only:
             _, quiet_length, _ = quiet_episode(net, eval_env, obs_mean, obs_var)
-            if quiet_length < 80:
-                with torch.no_grad():
-                    for (_, param), saved in zip(actor, actor_snapshot):
-                        param.copy_(saved)
+            with torch.no_grad():
+                if quiet_length < 100:
+                    for name, param in actor:
+                        param.copy_(good_actor[name])
                         state = optimizer.state.get(param)
                         if state is None:
                             continue
@@ -443,7 +449,10 @@ def train(steps: int, save_path: Path, seed: int, resume: Path | None = None):
                             state["exp_avg"].zero_()
                         if "exp_avg_sq" in state:
                             state["exp_avg_sq"].zero_()
-                print(f"reverted actor  quiet length {quiet_length:.0f}")
+                    print(f"reverted actor  quiet length {quiet_length:.0f}")
+                else:
+                    for name, param in actor:
+                        good_actor[name] = param.detach().clone()
 
         written += n
         update += 1
